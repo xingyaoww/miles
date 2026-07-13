@@ -44,6 +44,16 @@ from miles.utils.types import Sample
 logger = logging.getLogger(__name__)
 
 
+def _aborted_sample(sample, reason: str, metadata=None):
+    sample = deepcopy(sample)
+    sample.status = Sample.Status.ABORTED
+    sample.reward = 0.0
+    sample.metadata = {**(sample.metadata or {}), "agentic_abort_reason": reason}
+    if metadata:
+        sample.metadata.update(metadata)
+    return sample
+
+
 async def generate(input: GenerateFnInput) -> GenerateFnOutput:
     assert getattr(input.args, "session_server_ip", None) and getattr(input.args, "session_server_port", None), (
         "agentic_tool_call.generate requires session_server_ip/session_server_port. "
@@ -92,9 +102,7 @@ async def generate(input: GenerateFnInput) -> GenerateFnOutput:
 
     if not records:
         logger.warning("No model calls recorded for sample")
-        sample = deepcopy(input.sample)
-        sample.status = Sample.Status.ABORTED
-        return GenerateFnOutput(samples=sample)
+        return GenerateFnOutput(samples=_aborted_sample(input.sample, "no_model_calls", agent_metadata))
 
     logger.debug(f"{log_prefix} Computing samples from {len(records)} records...")
     samples = compute_samples_from_openai_records(
@@ -117,9 +125,9 @@ async def generate(input: GenerateFnInput) -> GenerateFnOutput:
 
     if not samples:
         logger.warning("All samples truncated (prompt already exceeds max_seq_len)")
-        sample = deepcopy(input.sample)
-        sample.status = Sample.Status.ABORTED
-        return GenerateFnOutput(samples=sample)
+        return GenerateFnOutput(
+            samples=_aborted_sample(input.sample, "all_samples_truncated", agent_metadata)
+        )
 
     if not input.args.generate_multi_samples:
         samples = merge_samples(samples, input.state.tokenizer)

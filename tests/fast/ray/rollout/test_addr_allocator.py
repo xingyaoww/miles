@@ -119,6 +119,22 @@ class TestAllocateNormal:
         for rank in range(2):
             assert "disaggregation_bootstrap_port" not in addr_and_ports[rank]
 
+    def test_language_only_worker_gets_unique_encoder_bootstrap_port(self, patch_ray_get):
+        args = make_args(num_gpus_per_node=8, sglang_dp_size=1, sglang_language_only=True)
+        engines = [(rank, fake_engine()) for rank in range(2)]
+        addr_and_ports, _ = allocate_rollout_engine_addr_and_ports_normal(
+            args=args, rollout_engines=engines, num_gpus_per_engine=1
+        )
+
+        ports = [addr_and_ports[rank]["encoder_bootstrap_port"] for rank in range(2)]
+        assert len(ports) == len(set(ports))
+        for rank, port in enumerate(ports):
+            assert port not in (
+                addr_and_ports[rank]["port"],
+                addr_and_ports[rank]["nccl_port"],
+                addr_and_ports[rank]["engine_info_bootstrap_port"],
+            )
+
     def test_gpus_per_engine_greater_than_node_shares_dist_init_addr(self, patch_ray_get):
         """When `_gpus_per_engine > num_gpus_per_node`, all ranks of one engine
         share a single ``dist_init_addr`` (multi-node engine)."""

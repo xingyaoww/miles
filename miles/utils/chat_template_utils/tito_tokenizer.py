@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 TEMPLATE_DIR = Path(__file__).parent / "templates"
 
 # Roles the TITO merge logic understands; passing anything else is a typo.
-_VALID_ROLES = frozenset({"tool", "user", "system"})
+_VALID_ROLES = frozenset({"tool", "user", "system", "assistant"})
 
 _DUMMY_SYSTEM: dict[str, Any] = {"role": "system", "content": "dummy system"}
 
@@ -161,7 +161,7 @@ class TITOTokenizer:
                 segments.append(appended_messages[i:j])
                 i = j
                 continue
-            if role in {"user", "system"}:
+            if role in {"user", "system", "assistant"}:
                 segments.append([appended_messages[i]])
                 i += 1
                 continue
@@ -206,12 +206,12 @@ class TITOTokenizer:
             tools=tools,
         )
 
-    def _tokenize_user_and_system_segment(
+    def _tokenize_single_message_segment(
         self,
         appended_message: dict[str, Any],
         tools: list[dict[str, Any]] | None = None,
     ) -> list[int]:
-        # User/system single-message appends share one synthetic context.
+        # Single-message appends share one synthetic context for role boundaries.
         return self._tokenize_rendered_suffix(
             [_DUMMY_SYSTEM],
             [appended_message],
@@ -227,8 +227,8 @@ class TITOTokenizer:
         """Compute incremental token IDs for non-assistant messages appended
         after the pretokenized prefix.
 
-        Handles tool responses, user, and system messages —
-        never an assistant message.  Validates that *new_messages* is an
+        Handles tool responses plus user, system, and assistant messages.
+        Validates that *new_messages* is an
         append-only extension of *old_messages* via
         ``assert_messages_append_only_with_allowed_role``.
 
@@ -254,8 +254,8 @@ class TITOTokenizer:
             role = segment[0]["role"]
             if role == "tool":
                 incremental.extend(self._tokenize_tool_segment(segment, tools))
-            elif role == "user" or role == "system":
-                incremental.extend(self._tokenize_user_and_system_segment(segment[0], tools))
+            elif role in {"user", "system", "assistant"}:
+                incremental.extend(self._tokenize_single_message_segment(segment[0], tools))
             else:
                 raise ValueError(f"unsupported appended role for TITO tokenization: {role}")
 
@@ -309,6 +309,11 @@ class Qwen3TITOTokenizer(TITOTokenizer):
         ),
         FixedTemplateRow(
             allowed_roles=frozenset({"tool", "user"}),
+            template="qwen3_fixed.jinja",
+            extra_kwargs={"clear_thinking": False},
+        ),
+        FixedTemplateRow(
+            allowed_roles=frozenset({"tool", "user", "assistant"}),
             template="qwen3_fixed.jinja",
             extra_kwargs={"clear_thinking": False},
         ),
@@ -368,6 +373,11 @@ class Qwen35TITOTokenizer(Qwen3TITOTokenizer):
         ),
         FixedTemplateRow(
             allowed_roles=frozenset({"tool", "user"}),
+            template="qwen3.5_fixed.jinja",
+            extra_kwargs={"clear_thinking": False},
+        ),
+        FixedTemplateRow(
+            allowed_roles=frozenset({"tool", "user", "assistant"}),
             template="qwen3.5_fixed.jinja",
             extra_kwargs={"clear_thinking": False},
         ),

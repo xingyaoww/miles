@@ -762,3 +762,5 @@ class TestAgentNoRecords:
         samples = listify(result.sample)
         assert len(samples) == 1
         assert samples[0].status == Sample.Status.ABORTED
+        assert samples[0].reward == 0.0
+        assert samples[0].metadata["agentic_abort_reason"] == "no_model_calls"

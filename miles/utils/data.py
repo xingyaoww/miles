@@ -82,13 +82,22 @@ def _parse_generalized_path(s: str):
 
 def filter_long_prompt(origin_samples: list[Sample], tokenizer, processor, max_length: int | None) -> list[Sample]:
     if max_length is None:
-        return False
+        return origin_samples
 
-    if not isinstance(origin_samples[0].prompt, str):
-        logger.warning(
-            "Skipping max_length check for list prompt. Set apply_chat_template=True to enable length filtering."
-        )
-        return False
+    def prompt_for_length(sample: Sample):
+        if isinstance(sample.prompt, str):
+            return sample.prompt
+        if isinstance(sample.prompt, list):
+            return chat_template_utils.apply_chat_template(
+                sample.prompt,
+                tokenizer=tokenizer,
+                tools=(sample.metadata or {}).get("tools"),
+                tokenize=False,
+                add_generation_prompt=True,
+            )
+        return sample.prompt
+
+    prompts_for_length = [prompt_for_length(sample) for sample in origin_samples]
 
     if processor:
         filtered_samples = []
@@ -96,13 +105,12 @@ def filter_long_prompt(origin_samples: list[Sample], tokenizer, processor, max_l
             from miles.utils.processing_utils import process_vision_info
 
             multimodal_inputs = process_vision_info(sample.prompt, processor)
-            processor_output = call_processor(processor, sample.prompt, multimodal_inputs)
+            processor_output = call_processor(processor, prompt_for_length(sample), multimodal_inputs)
             input_ids = processor_output["input_ids"][0]
             if len(input_ids) <= max_length:
                 filtered_samples.append(sample)
     else:
-        prompts = [sample.prompt for sample in origin_samples]
-        input_ids_list = tokenizer(prompts, add_special_tokens=False)["input_ids"]
+        input_ids_list = tokenizer(prompts_for_length, add_special_tokens=False)["input_ids"]
         filtered_samples = [
             sample
             for sample, input_ids in zip(origin_samples, input_ids_list, strict=True)

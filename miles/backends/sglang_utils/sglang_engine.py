@@ -140,6 +140,7 @@ class SGLangEngine(RayActor):
         router_ip=None,
         router_port=None,
         engine_info_bootstrap_port=None,
+        encoder_bootstrap_port=None,
     ):
         if env_report := self.args.env_report:
             collect_and_print_node_env_report(
@@ -179,6 +180,7 @@ class SGLangEngine(RayActor):
             base_gpu_id=self.base_gpu_id,
             engine_info_bootstrap_port=engine_info_bootstrap_port,
             sglang_overrides=self.sglang_overrides,
+            encoder_bootstrap_port=encoder_bootstrap_port,
             num_gpus_per_engine=self.num_gpus_per_engine,
         )
 
@@ -627,6 +629,7 @@ def _compute_server_args(
     base_gpu_id: int | None = None,
     engine_info_bootstrap_port: int | None = None,
     sglang_overrides: dict | None = None,
+    encoder_bootstrap_port: int | None = None,
     num_gpus_per_engine: int | None = None,
 ):
     _gpus_per_engine = num_gpus_per_engine or args.rollout_num_gpus_per_engine
@@ -682,6 +685,8 @@ def _compute_server_args(
         kwargs["enable_return_indexer_topk"] = True
     if args.fp16:
         kwargs["dtype"] = "float16"
+    if encoder_bootstrap_port is not None:
+        kwargs["encoder_bootstrap_port"] = encoder_bootstrap_port
     if engine_info_bootstrap_port is not None:
         kwargs["engine_info_bootstrap_port"] = engine_info_bootstrap_port
     external_engine_need_check_fields = [k for k in kwargs.keys() if k not in _EXTERNAL_ENGINE_SKIP_CHECK_FIELDS]

@@ -85,7 +85,7 @@ def main() -> int:
         "--tito-allowed-append-roles",
         nargs="+",
         default=["tool"],
-        choices=["tool", "user", "system"],
+        choices=["tool", "user", "system", "assistant"],
         metavar="ROLE",
         help=(
             "Roles the session may append after an assistant turn.  'tool' is "
